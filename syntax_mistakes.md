@@ -3,3 +3,4 @@
 - `/ 1024.f * 1024.f ...` -> `/ (1024.0f * 1024.0f * 1024.0f)` -> `*` and `/` run left to right; match `%zu` to `size_t`
 - `__global__void` -> `__global__ void` -> keep a space between qualifier and return type
 - `wricheek<<1,32>>>` -> `wricheek<<<1, 32>>>();` -> use three brackets per side plus `()`
+| missing <vector> / <algorithm> | used vector and sort without headers | include <vector> and <algorithm> explicitly |

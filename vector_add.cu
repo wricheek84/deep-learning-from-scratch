@@ -1,6 +1,8 @@
 #include <iostream>
 #include <cuda_runtime.h>
 #include "cuda_utils.cuh"
+#include <vector>
+#include <algorithm>
 
 using namespace std;
 
@@ -39,26 +41,54 @@ int main(){
     CUDA_CHECK(cudaMemcpy(x, a, size, cudaMemcpyHostToDevice));
     CUDA_CHECK(cudaMemcpy(y, b, size, cudaMemcpyHostToDevice));
 
-    int threads = 1024;
-    int blocks = (n + threads - 1) / threads;
-
-    va<<<blocks, threads>>>(x, y, z, n);
-    CUDA_CHECK(cudaGetLastError());
-    CUDA_CHECK(cudaDeviceSynchronize());
+    int block_sizes[] = {32, 64, 128, 256, 512, 1024};
 
     GpuTimer timer;
     timer.init();
-    timer.begin();
-    va<<<blocks, threads>>>(x, y, z, n);
-    CUDA_CHECK(cudaGetLastError());
-    float ms = timer.end();
 
-    CUDA_CHECK(cudaMemcpy(c, z, size, cudaMemcpyDeviceToHost));
+    for(int threads : block_sizes){
+        int blocks = (n + threads - 1) / threads;
 
-    float err = max_abs_diff(c, ref, n);
-    double gbps = (3.0 * (double)size) / ((double)ms * 1e6);
+        CUDA_CHECK(cudaMemset(z, 0, size));
 
-    cout << "n=" << n << " max_err=" << err << " time_ms=" << ms << " bw_gbs=" << gbps << endl;
+        for(int i = 0; i < 5; i++){
+            va<<<blocks, threads>>>(x, y, z, n);
+            CUDA_CHECK(cudaGetLastError());
+        }
+
+        CUDA_CHECK(cudaDeviceSynchronize());
+
+        vector<float> times;
+
+        for(int i = 0; i < 25; i++){
+            timer.begin();
+
+            va<<<blocks, threads>>>(x, y, z, n);
+            CUDA_CHECK(cudaGetLastError());
+
+            float ms = timer.end();
+            times.push_back(ms);
+        }
+
+        sort(times.begin(), times.end());
+
+        float median_ms = times[times.size() / 2];
+        float min_ms = times.front();
+        float max_ms = times.back();
+
+        CUDA_CHECK(cudaMemcpy(c, z, size, cudaMemcpyDeviceToHost));
+
+        float err = max_abs_diff(c, ref, n);
+        double gbps = (3.0 * (double)size) / ((double)median_ms * 1e6);
+
+        cout << "threads=" << threads
+             << " blocks=" << blocks
+             << " max_err=" << err
+             << " median_ms=" << median_ms
+             << " min_ms=" << min_ms
+             << " max_ms=" << max_ms
+             << " bw_gbs=" << gbps << endl;
+    }
 
     CUDA_CHECK(cudaFree(x));
     CUDA_CHECK(cudaFree(y));
