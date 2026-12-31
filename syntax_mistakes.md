@@ -4,3 +4,6 @@
 - `__global__void` -> `__global__ void` -> keep a space between qualifier and return type
 - `wricheek<<1,32>>>` -> `wricheek<<<1, 32>>>();` -> use three brackets per side plus `()`
 | missing <vector> / <algorithm> | used vector and sort without headers | include <vector> and <algorithm> explicitly |
+- missing `timer.init();` -> call `timer.init();` after `GpuTimer timer;` -> CUDA events must be created before `begin()`/`end()`
+- `timer.ms()` -> `float ms = timer.end();` -> `GpuTimer::end()` returns elapsed ms directly
+- `dim3(8, 32);` inside `{ ... }` -> `dim3(8, 32)` -> no semicolon inside initializer lists
